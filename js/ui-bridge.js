@@ -1,31 +1,22 @@
 // Member 2 (UI/UX) — Frontend Bridge
 // Connects EduSahayBackend + EduSahayML to the dashboard UI
 
-function renderDashboardUI(rawStudents) {
-  const Backend = window.EduSahayBackend;
+function renderAnalysisUI(scored, summary) {
   const ML = window.EduSahayML;
 
-  if (!Backend) {
-    console.error("EduSahayBackend not loaded");
-    return;
-  }
-
-  const analysis = Backend.analyzeStudents(rawStudents);
-  const scored = analysis.results;
-  const summary = analysis.summary;
 
   const setText = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
 
-  setText("count-high", summary.counts.High);
-  setText("count-moderate", summary.counts.Moderate);
-  setText("count-low", summary.counts.Low);
-  setText("count-total", summary.totalStudents);
+  setText("count-high", summary.high);
+  setText("count-moderate", summary.moderate);
+  setText("count-low", summary.low);
+  setText("count-total", summary.total);
 
   if (window.drawPriorityChart) {
-    window.drawPriorityChart(summary.counts.High, summary.counts.Moderate, summary.counts.Low);
+    window.drawPriorityChart(summary.high, summary.moderate, summary.low);
   }
   if (window.drawPerformanceChart) {
     window.drawPerformanceChart(scored);
@@ -69,7 +60,53 @@ function renderDashboardUI(rawStudents) {
   }).join("");
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+async function renderDashboardUI(rawStudents) {
+  const status = document.getElementById("api-status");
+  // Try FastAPI first. If backend is off, fall back to local JS so demo still works.
+  if (window.EduSahayApi) {
+    try {
+      const data = await window.EduSahayApi.analyzeStudents(rawStudents);
+      if (status) status.textContent = "FastAPI: connected — analysis from Python backend.";
+      renderAnalysisUI(data.students, data.summary);
+      return;
+    } catch (e) {
+      if (status) status.textContent = "FastAPI: not running — using local JavaScript fallback.";
+    }
+  }
+  const analysis = window.EduSahayBackend.analyzeStudents(rawStudents);
+  renderAnalysisUI(analysis.results, {
+    total: analysis.summary.totalStudents,
+    low: analysis.summary.counts.Low,
+    moderate: analysis.summary.counts.Moderate,
+    high: analysis.summary.counts.High,
+  });
+}
+
+async function renderCsvFileUI(file) {
+  const status = document.getElementById("api-status");
+  if (window.EduSahayApi) {
+    try {
+      const data = await window.EduSahayApi.analyzeCsv(file);
+      if (status) status.textContent = "FastAPI: connected — CSV analysed by Python backend.";
+      renderAnalysisUI(data.students, data.summary);
+      return true;
+    } catch (e) {
+      if (status) status.textContent = "FastAPI: not running — CSV analysed locally.";
+    }
+  }
+  return false;
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const status = document.getElementById("api-status");
+  if (window.EduSahayApi && status) {
+    try {
+      await window.EduSahayApi.health();
+      status.textContent = "FastAPI: connected on port 8000.";
+    } catch (e) {
+      status.textContent = "FastAPI: not running — local JavaScript fallback ready.";
+    }
+  }
   const btnSample = document.getElementById("load-sample-btn");
   if (btnSample) {
     btnSample.addEventListener("click", () => {
@@ -81,9 +118,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const fileInput = document.getElementById("csv-file");
   if (fileInput) {
-    fileInput.addEventListener("change", (e) => {
+    fileInput.addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      if (await renderCsvFileUI(file)) return;
 
       const reader = new FileReader();
       reader.onload = (event) => {

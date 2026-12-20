@@ -1,7 +1,6 @@
 # EduSahay — Student Support Radar
 
-INNOVI 48-Hour Hackathon · SIES (Nerul), Department of Information Technology
-**Problem Statement 4:** Student Academic Support and Performance Analysis System
+Student Academic Support and Performance Analysis System
 
 Faculty upload student attendance, marks and assignment data (CSV or manual
 entry). EduSahay classifies each student as Low / Moderate / High support
@@ -29,9 +28,26 @@ Attendance max 35 + Marks max 35 + Assignments max 30.
 0–24 Low · 25–49 Moderate · 50–100 High. Reasons are shown per student.
 
 ## Tech stack (all free)
-HTML, CSS, JavaScript · localStorage · GitHub + GitHub Pages · VS Code
+HTML, CSS, JavaScript · FastAPI (Python) · localStorage · GitHub + GitHub Pages · VS Code
 
 ## AI disclosure
 AI tools were used for planning, starter setup, coding assistance and
-documentation, as permitted by the hackathon guidelines. All members can
+documentation, All members can
 explain the code in their own files.
+
+## FastAPI backend (optional, linked)
+Frontend on Live Server port 5500 calls FastAPI on port 8000 through `js/api-client.js`.
+If FastAPI is not running, the dashboard automatically falls back to local JavaScript scoring.
+
+Install once:
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Run backend:
+```powershell
+python -m uvicorn backend.main:app --reload --port 8000
+```
+
+Then open `http://127.0.0.1:8000/docs` for API testing and run the frontend with Go Live.
+Endpoints: `GET /health`, `POST /api/score`, `POST /api/analyze`, `POST /api/analyze-csv`.
