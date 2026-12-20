@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduSahay — Student Support Radar</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Owner: Member 2 (UI/UX). Build the real dashboard here. -->
+  <header class="topbar">
+    <h1>🎓 EduSahay</h1>
+    <p>Student Support Radar — Problem Statement 4</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>✅ Setup works!</h2>
+      <p>If you can see this page through Live Server (Go Live), your VS Code
+         environment is ready. Change this text, save with Ctrl+S, and watch
+         the browser refresh automatically.</p>
+      <p id="setup-status">Checking JavaScript…</p>
+    </section>
+
+    <section class="grid">
+      <div class="card"><h3>Pradip — Lead</h3><p><code>js/scoring.js</code>, <code>js/app.js</code></p></div>
+      <div class="card"><h3>Member 2 — UI/UX</h3><p><code>index.html</code>, <code>css/styles.css</code>, <code>js/charts.js</code></p></div>
+      <div class="card"><h3>Member 3 — Data</h3><p><code>js/data.js</code></p></div>
+      <div class="card"><h3>Member 4 — Insights</h3><p><code>js/insights.js</code>, <code>data/sample.csv</code></p></div>
+    </section>
+
+    <!-- TODO (Member 2): dashboard stat cards, charts, records table,
+         student detail panel, upload + manual entry forms. -->
+    <section class="card" id="dashboard">
+      <h2>Dashboard</h2>
+      <p>Coming next: total students, Low / Moderate / High counts, chart.</p>
+      <div id="stats"></div>
+      <div id="chart"></div>
+      <div id="records"></div>
+    </section>
+  </main>
+
+  <script src="js/scoring.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/insights.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

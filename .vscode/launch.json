@@ -1,0 +1,1 @@
+{"configurations":[{"name":"Debug EduSahay (Live Server)","request":"launch","type":"chrome","url":"http://127.0.0.1:5500/index.html","webRoot":"${workspaceFolder}"}],"version":"0.2.0"}
