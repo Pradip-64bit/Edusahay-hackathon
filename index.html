@@ -7,43 +7,91 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <!-- Owner: Member 2 (UI/UX). Build the real dashboard here. -->
   <header class="topbar">
-    <h1>🎓 EduSahay</h1>
-    <p>Student Support Radar — Problem Statement 4</p>
+    <div>
+      <h1>🎓 EduSahay</h1>
+      <p>Student Support Radar — Problem Statement 4</p>
+    </div>
+    <span class="badge">Decision Support Only</span>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>✅ Setup works!</h2>
-      <p>If you can see this page through Live Server (Go Live), your VS Code
-         environment is ready. Change this text, save with Ctrl+S, and watch
-         the browser refresh automatically.</p>
-      <p id="setup-status">Checking JavaScript…</p>
+  <main class="dashboard">
+    <!-- Upload / Entry Card -->
+    <section class="card upload-card">
+      <h2>📊 Student Data Input</h2>
+      <div class="upload-controls">
+        <input type="file" id="csv-file" accept=".csv" />
+        <button id="load-sample-btn" class="btn primary">Load Sample Data</button>
+      </div>
+      <p class="hint">Upload attendance, marks & assignment CSV or load the synthetic sample dataset.</p>
     </section>
 
-    <section class="grid">
-      <div class="card"><h3>Pradip — Lead</h3><p><code>js/scoring.js</code>, <code>js/app.js</code></p></div>
-      <div class="card"><h3>Member 2 — UI/UX</h3><p><code>index.html</code>, <code>css/styles.css</code>, <code>js/charts.js</code></p></div>
-      <div class="card"><h3>Member 3 — Data</h3><p><code>js/data.js</code></p></div>
-      <div class="card"><h3>Member 4 — Insights</h3><p><code>js/insights.js</code>, <code>data/sample.csv</code></p></div>
+    <!-- Summary Stats -->
+    <section class="stats-grid">
+      <div class="stat-card high">
+        <span class="stat-label">High Priority</span>
+        <span class="stat-value" id="count-high">0</span>
+      </div>
+      <div class="stat-card moderate">
+        <span class="stat-label">Moderate Priority</span>
+        <span class="stat-value" id="count-moderate">0</span>
+      </div>
+      <div class="stat-card low">
+        <span class="stat-label">Low Priority</span>
+        <span class="stat-value" id="count-low">0</span>
+      </div>
+      <div class="stat-card total">
+        <span class="stat-label">Total Students</span>
+        <span class="stat-value" id="count-total">0</span>
+      </div>
     </section>
 
-    <!-- TODO (Member 2): dashboard stat cards, charts, records table,
-         student detail panel, upload + manual entry forms. -->
-    <section class="card" id="dashboard">
-      <h2>Dashboard</h2>
-      <p>Coming next: total students, Low / Moderate / High counts, chart.</p>
-      <div id="stats"></div>
-      <div id="chart"></div>
-      <div id="records"></div>
+    <!-- Charts Row -->
+    <section class="charts-row">
+      <div class="card chart-card">
+        <h3>Support Priority Distribution</h3>
+        <canvas id="priorityChart"></canvas>
+      </div>
+      <div class="card chart-card">
+        <h3>Attendance vs Marks Overview</h3>
+        <canvas id="performanceChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Student List / Reasons -->
+    <section class="card table-card">
+      <h2>🧑‍🎓 Student Support Priorities & Reasons</h2>
+      <div class="table-wrap">
+        <table id="students-table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Attendance %</th>
+              <th>Marks %</th>
+              <th>Assignments %</th>
+              <th>Score</th>
+              <th>Priority</th>
+              <th>ML Signal</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="students-tbody">
+            <tr><td colspan="8" class="empty">No data loaded yet — click "Load Sample Data".</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 
-  <script src="js/scoring.js"></script>
+  <footer class="footer">
+    <p>INNOVI 48-Hour Hackathon · SIES (Nerul) · Dept. of Information Technology</p>
+  </footer>
+
   <script src="js/data.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/ml.js"></script>
   <script src="js/charts.js"></script>
-  <script src="js/insights.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/ui-bridge.js"></script>
 </body>
 </html>

@@ -1,46 +1,167 @@
-/* Owner: Member 2 (UI/UX) — design system lives here.
-   Category colours (use everywhere): Low=green, Moderate=amber, High=red. */
-:root {
-  --low: #1a9e54;
-  --moderate: #e8a100;
-  --high: #d92d20;
-  --ink: #14213d;
-  --bg: #f4f6fb;
-  --card: #ffffff;
-}
-* { box-sizing: border-box; }
-body {
+* {
+  box-sizing: border-box;
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--ink);
+  padding: 0;
 }
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #f1f5f9;
+  color: #0f172a;
+  line-height: 1.5;
+}
+
 .topbar {
-  background: var(--ink);
+  background: linear-gradient(135deg, #0f172a, #1e3a8a);
   color: #fff;
-  padding: 20px 24px;
+  padding: 22px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
-.topbar h1 { margin: 0; font-size: 28px; }
-.topbar p { margin: 4px 0 0; opacity: 0.85; }
-main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+.topbar h1 { font-size: 26px; }
+.topbar p { color: #cbd5e1; font-size: 14px; margin-top: 2px; }
+
+.badge {
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.dashboard {
+  max-width: 1200px;
+  margin: 24px auto;
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .card {
-  background: var(--card);
+  background: #fff;
   border-radius: 14px;
-  padding: 18px 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 10px rgba(20, 33, 61, 0.08);
+  padding: 20px 24px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
-.grid {
+
+.card h2, .card h3 {
+  margin-bottom: 14px;
+  color: #1e293b;
+}
+
+.upload-controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.2s;
+}
+
+.btn.primary {
+  background: linear-gradient(90deg, #2563eb, #7c3aed);
+  color: #fff;
+}
+
+.btn.primary:hover { opacity: 0.92; }
+
+.hint { margin-top: 10px; font-size: 13px; color: #64748b; }
+
+.stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
 }
-.grid .card { margin-bottom: 0; }
-code { background: #eef1f8; padding: 2px 6px; border-radius: 6px; }
-.badge-low { color: var(--low); font-weight: 700; }
-.badge-moderate { color: var(--moderate); font-weight: 700; }
-.badge-high { color: var(--high); font-weight: 700; }
+
+.stat-card {
+  border-radius: 14px;
+  padding: 18px 20px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+}
+
+.stat-card.high { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.stat-card.moderate { background: linear-gradient(135deg, #f59e0b, #b45309); }
+.stat-card.low { background: linear-gradient(135deg, #22c55e, #15803d); }
+.stat-card.total { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+
+.stat-label { font-size: 13px; opacity: 0.9; }
+.stat-value { font-size: 30px; font-weight: 700; }
+
+.charts-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+}
+
+.chart-card canvas {
+  width: 100% !important;
+  max-height: 260px;
+}
+
+.table-wrap { overflow-x: auto; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th, td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+}
+
+.priority-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pill-high { background: #fee2e2; color: #b91c1c; }
+.pill-moderate { background: #fef3c7; color: #b45309; }
+.pill-low { background: #dcfce7; color: #15803d; }
+
+.empty { text-align: center; color: #64748b; padding: 18px; }
+
+.footer {
+  text-align: center;
+  padding: 20px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
 @media (max-width: 640px) {
-  .topbar h1 { font-size: 22px; }
-  main { padding: 12px; }
+  .topbar { padding: 16px 18px; }
+  .topbar h1 { font-size: 21px; }
+  .dashboard { padding: 0 12px; }
+  .card { padding: 16px; }
+  .upload-controls { flex-direction: column; align-items: stretch; }
 }
