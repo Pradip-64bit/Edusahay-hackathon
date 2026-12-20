@@ -2,6 +2,10 @@
 // EduSahay backend logic: validation, explainable scoring, classification,
 // dashboard summary, priority sorting, mentor actions and What-If simulation.
 //
+// This project does not need a server for the demo. This file is
+// the backend "brain" that runs in the browser, works offline, and can later
+// be moved to Node.js without changing the scoring rules.
+//
 // Risk score = Attendance (max 35) + Marks (max 35) + Assignments (max 30)
 // Category: 0-24 Low, 25-49 Moderate, 50-100 High support priority.
 
@@ -23,6 +27,8 @@ const EduSahayBackend = (() => {
     return Math.round(value * 10) / 10;
   }
 
+  // Accept both { id, attendance, marks, assignments } from the app and
+  // { student_id, attendance, marks, assignments } from CSV/manual entry.
   function normalizeStudent(raw = {}) {
     const student = {
       id: String(raw.id ?? raw.student_id ?? '').trim(),
@@ -31,6 +37,7 @@ const EduSahayBackend = (() => {
       assignments: toNumber(raw.assignments),
     };
 
+    // Optional fields for subject-wise analysis and declining-performance checks.
     ['maths', 'physics', 'chemistry', 'english', 'previous_marks', 'previous_attendance'].forEach(
       (field) => {
         const value = toNumber(raw[field]);
@@ -187,6 +194,7 @@ const EduSahayBackend = (() => {
     return actions;
   }
 
+  // Main backend function used by the frontend for one student.
   function scoreStudent(rawStudent) {
     const validation = validateStudent(rawStudent);
     if (!validation.valid) {
@@ -278,6 +286,7 @@ const EduSahayBackend = (() => {
     });
   }
 
+  // Analyse a full class. Invalid or duplicate rows are reported, not crashed on.
   function analyzeStudents(rawStudents = []) {
     const results = [];
     const errors = [];
@@ -313,6 +322,7 @@ const EduSahayBackend = (() => {
     };
   }
 
+  // What-If Simulator backend: change values, immediately get the new result.
   function simulateStudent(student, changes = {}) {
     const before = scoreStudent(student);
     const after = scoreStudent({ ...normalizeStudent(student), ...changes });
@@ -353,6 +363,7 @@ const EduSahayBackend = (() => {
   };
 })();
 
+// Browser globals for the current vanilla JS project.
 if (typeof window !== 'undefined') {
   window.EduSahayBackend = EduSahayBackend;
   window.scoreStudent = EduSahayBackend.scoreStudent;
@@ -360,6 +371,7 @@ if (typeof window !== 'undefined') {
   window.simulateStudent = EduSahayBackend.simulateStudent;
 }
 
+// Node.js export for backend tests and future server use.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = EduSahayBackend;
 }

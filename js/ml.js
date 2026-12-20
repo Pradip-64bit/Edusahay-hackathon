@@ -55,6 +55,8 @@ const EduSahayML = (() => {
 
   // Synthetic historical records: features + known support outcome label.
   // Label 1 = student needed support, label 0 = student did not.
+  // A latent risk pattern plus noise is used so the model must learn weights
+  // from data instead of simply copying the rule-based thresholds.
   function generateTrainingData(count = 600, seed = 20261220) {
     const random = mulberry32(seed);
     const records = [];
