@@ -1,6 +1,7 @@
 """EduSahay data pipeline.
 
 Input columns: student_id, attendance, marks, assignments
+Optional subject columns: maths, science, hindi, english, marathi
 Output: (analysed_df, summary)
 
 Score is a support-priority score: higher means the student needs
@@ -8,6 +9,19 @@ more support. Attendance max 35 + Marks max 35 + Assignments max 30.
 """
 
 import pandas as pd
+
+SUBJECT_COLUMNS = ["maths", "science", "hindi", "english", "marathi"]
+GRADE_BANDS = [("A+", 90), ("A", 80), ("B", 70), ("C", 60), ("D", 50), ("F", 0)]
+
+
+def grade_for_marks(value):
+    """90-100 A+, 80-89 A, 70-79 B, 60-69 C, 50-59 D, below 50 F."""
+    if value is None or pd.isna(value):
+        return None
+    for grade, minimum in GRADE_BANDS:
+        if value >= minimum:
+            return grade
+    return "F"
 
 
 def clean_students(df):
@@ -19,7 +33,8 @@ def clean_students(df):
     if missing_cols:
         raise ValueError(f"Missing columns: {missing_cols}")
 
-    df = df[required].copy()
+    subjects = [c for c in SUBJECT_COLUMNS if c in df.columns]
+    df = df[required + subjects].copy()
 
     df["student_id"] = df["student_id"].astype(str).str.strip()
     df = df[(df["student_id"] != "") & (df["student_id"].str.lower() != "nan")]
@@ -30,6 +45,16 @@ def clean_students(df):
             df[col].astype(str).str.replace("%", "", regex=False).str.strip(),
             errors="coerce",
         )
+
+    # Optional subjects: bad/out-of-range value becomes missing for that
+    # subject only; the whole student is NOT dropped.
+    for col in subjects:
+        df[col] = pd.to_numeric(
+            df[col].astype(str).str.replace("%", "", regex=False).str.strip(),
+            errors="coerce",
+        )
+        df.loc[(df[col] < 0) | (df[col] > 100), col] = pd.NA
+        df[col] = df[col].astype(float)
 
     df = df.dropna(subset=["attendance", "marks", "assignments"])
     df = df[
@@ -97,6 +122,56 @@ def suggested_action(student_category):
     return "Continue normal monitoring."
 
 
+
+def _subject_grades_for_row(row):
+    grades = {}
+    for subject in SUBJECT_COLUMNS:
+        if subject not in row or pd.isna(row[subject]):
+            continue
+        marks = float(row[subject])
+        grades[subject] = {"marks": marks, "grade": grade_for_marks(marks)}
+    return grades
+
+
+def _weakest_strongest(subject_grades):
+    if not subject_grades:
+        return None, None
+    weakest_subject = min(subject_grades, key=lambda s: subject_grades[s]["marks"])
+    strongest_subject = max(subject_grades, key=lambda s: subject_grades[s]["marks"])
+    weakest = {"subject": weakest_subject, **subject_grades[weakest_subject]}
+    strongest = {"subject": strongest_subject, **subject_grades[strongest_subject]}
+    return weakest, strongest
+
+
+def _subject_summary(analysed):
+    averages, counts = {}, {}
+    distribution = {grade: 0 for grade, _ in GRADE_BANDS}
+    for subject in SUBJECT_COLUMNS:
+        if subject not in analysed.columns:
+            continue
+        values = analysed[subject].dropna()
+        if values.empty:
+            continue
+        averages[subject] = round(float(values.mean()), 2)
+        counts[subject] = int(values.count())
+        for value in values:
+            distribution[grade_for_marks(float(value))] += 1
+    weakest_class = None
+    strongest_class = None
+    if averages:
+        weak = min(averages, key=averages.get)
+        strong = max(averages, key=averages.get)
+        weakest_class = {"subject": weak, "average": averages[weak]}
+        strongest_class = {"subject": strong, "average": averages[strong]}
+    return {
+        "subject_averages": averages,
+        "subject_counts": counts,
+        "grade_distribution": distribution,
+        "weakest_subject_class": weakest_class,
+        "strongest_subject_class": strongest_class,
+        "has_subject_data": bool(averages),
+    }
+
 def analyse_students(df):
     analysed = clean_students(df)
 
@@ -109,11 +184,21 @@ def analyse_students(df):
             "average_attendance": 0.0,
             "average_marks": 0.0,
             "average_assignment_completion": 0.0,
+            "subject_averages": {},
+            "subject_counts": {},
+            "grade_distribution": {grade: 0 for grade, _ in GRADE_BANDS},
+            "overall_grade_distribution": {grade: 0 for grade, _ in GRADE_BANDS},
+            "weakest_subject_class": None,
+            "strongest_subject_class": None,
+            "has_subject_data": False,
         }
         analysed["score"] = pd.Series(dtype=int)
         analysed["category"] = pd.Series(dtype=str)
         analysed["reasons"] = pd.Series(dtype=object)
         analysed["suggested_action"] = pd.Series(dtype=str)
+        analysed["subject_grades"] = pd.Series(dtype=object)
+        analysed["weakest_subject"] = pd.Series(dtype=object)
+        analysed["strongest_subject"] = pd.Series(dtype=object)
         return analysed, summary
 
     analysed["score"] = analysed.apply(
@@ -128,6 +213,10 @@ def analyse_students(df):
     analysed["category"] = analysed["score"].apply(category)
     analysed["reasons"] = analysed.apply(student_reasons, axis=1)
     analysed["suggested_action"] = analysed["category"].apply(suggested_action)
+    analysed["subject_grades"] = analysed.apply(_subject_grades_for_row, axis=1)
+    weakest_strongest = analysed["subject_grades"].apply(_weakest_strongest)
+    analysed["weakest_subject"] = [item[0] for item in weakest_strongest]
+    analysed["strongest_subject"] = [item[1] for item in weakest_strongest]
 
     summary = {
         "total_students": len(analysed),
@@ -140,5 +229,10 @@ def analyse_students(df):
             float(analysed["assignments"].mean()), 2
         ),
     }
+    summary.update(_subject_summary(analysed))
+    overall = {grade: 0 for grade, _ in GRADE_BANDS}
+    for value in analysed["marks"]:
+        overall[grade_for_marks(float(value))] += 1
+    summary["overall_grade_distribution"] = overall
 
     return analysed, summary
