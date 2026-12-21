@@ -55,6 +55,75 @@
     }
     return badges;
   }
+
+  var SUBJECTS = ["maths", "science", "hindi", "english", "marathi"];
+  function gradeForMarks(value) {
+    var marks = Number(value);
+    if (!Number.isFinite(marks)) return null;
+    return marks >= 90 ? "A+" : marks >= 80 ? "A" : marks >= 70 ? "B" : marks >= 60 ? "C" : marks >= 50 ? "D" : "F";
+  }
+  function subjectGrades(student) {
+    if (student.subject_grades && Object.keys(student.subject_grades).length) return student.subject_grades;
+    var grades = {};
+    SUBJECTS.forEach(function (subject) {
+      if (student[subject] != null && student[subject] !== "" && Number.isFinite(Number(student[subject]))) {
+        grades[subject] = { marks: Number(student[subject]), grade: gradeForMarks(student[subject]) };
+      }
+    });
+    return grades;
+  }
+  function weakestSubject(student) {
+    if (student.weakest_subject && student.weakest_subject.subject) return student.weakest_subject;
+    var grades = subjectGrades(student);
+    var subjects = Object.keys(grades);
+    if (!subjects.length) return null;
+    var weakest = subjects.sort(function (a, b) { return grades[a].marks - grades[b].marks; })[0];
+    return { subject: weakest, marks: grades[weakest].marks, grade: grades[weakest].grade };
+  }
+  function subjectSummaryFromStudents(students) {
+    var averages = {}, distribution = { "A+": 0, A: 0, B: 0, C: 0, D: 0, F: 0 };
+    SUBJECTS.forEach(function (subject) {
+      var values = students.map(function (s) { var g = subjectGrades(s)[subject]; return g ? Number(g.marks) : null; })
+        .filter(function (v) { return v != null && Number.isFinite(v); });
+      if (values.length) averages[subject] = values.reduce(function (a, b) { return a + b; }, 0) / values.length;
+      values.forEach(function (v) { distribution[gradeForMarks(v)] += 1; });
+    });
+    var subjects = Object.keys(averages);
+    var weakest = subjects.length ? subjects.sort(function (a, b) { return averages[a] - averages[b]; })[0] : null;
+    return { subject_averages: averages, grade_distribution: distribution,
+      weakest_subject_class: weakest ? { subject: weakest, average: averages[weakest] } : null,
+      has_subject_data: subjects.length > 0 };
+  }
+  function renderSubjectPerformance(summary, students) {
+    var averagesEl = byId("subject-averages");
+    var distributionEl = byId("grade-distribution");
+    var insightEl = byId("subject-insight");
+    if (!averagesEl || !distributionEl || !insightEl) return;
+    var fallback = subjectSummaryFromStudents(students);
+    var averages = summary.subject_averages && Object.keys(summary.subject_averages).length ? summary.subject_averages : fallback.subject_averages;
+    var distribution = summary.grade_distribution && Object.keys(summary.grade_distribution).length ? summary.grade_distribution : fallback.grade_distribution;
+    var weakest = summary.weakest_subject_class || fallback.weakest_subject_class;
+    var subjects = SUBJECTS.filter(function (s) { return averages[s] != null; });
+    if (!subjects.length) {
+      averagesEl.innerHTML = '<p class="empty">No subject data in this file. Add maths, science, hindi, english, marathi columns to see subject performance. Core dashboard still works.</p>';
+      distributionEl.innerHTML = "";
+      insightEl.textContent = "No subject columns found. Old CSV format is still supported.";
+      return;
+    }
+    averagesEl.innerHTML = subjects.map(function (subject) {
+      var value = Number(averages[subject]);
+      var isWeakest = weakest && weakest.subject === subject;
+      return '<div class="subject-row' + (isWeakest ? ' weakest' : '') + '"><span>' + escapeHtml(subject) + '</span>' +
+        '<div class="subject-bar-track"><div class="subject-bar-fill" style="width:' + Math.min(100, Math.max(0, value)) + '%"></div></div>' +
+        '<strong>' + escapeHtml(value.toFixed(1)) + ' (' + escapeHtml(gradeForMarks(value)) + ')</strong></div>';
+    }).join("");
+    distributionEl.innerHTML = ["A+", "A", "B", "C", "D", "F"].map(function (grade) {
+      return '<span class="grade-chip">' + escapeHtml(grade) + ' <span>' + escapeHtml(distribution[grade] || 0) + '</span></span>';
+    }).join("");
+    insightEl.textContent = weakest
+      ? "Weakest subject in class is " + weakest.subject + " with average " + Number(weakest.average).toFixed(1) + " (" + gradeForMarks(weakest.average) + ")."
+      : "Subject performance loaded.";
+  }
   function breakdownPoints(student, key) {
     if (!student.breakdown || student.breakdown[key] == null) return null;
     var value = student.breakdown[key];
@@ -71,7 +140,11 @@
       total: Number(summary.total != null ? summary.total : (summary.total_students != null ? summary.total_students : students.length)),
       low: Number(summary.low != null ? summary.low : (summary.low_count != null ? summary.low_count : counts.Low)),
       moderate: Number(summary.moderate != null ? summary.moderate : (summary.moderate_count != null ? summary.moderate_count : counts.Moderate)),
-      high: Number(summary.high != null ? summary.high : (summary.high_count != null ? summary.high_count : counts.High))
+      high: Number(summary.high != null ? summary.high : (summary.high_count != null ? summary.high_count : counts.High)),
+      subject_averages: summary.subject_averages || {},
+      grade_distribution: summary.grade_distribution || {},
+      weakest_subject_class: summary.weakest_subject_class || null,
+      has_subject_data: Boolean(summary.has_subject_data)
     };
   }
   function average(students, key) {
@@ -163,6 +236,7 @@
     setText("count-high", lastSummary.high);
     updateDistribution(lastSummary);
     updateInsight(lastStudents, lastSummary);
+    renderSubjectPerformance(lastSummary, lastStudents);
 
     if (window.drawPriorityChart) window.drawPriorityChart(lastSummary.high, lastSummary.moderate, lastSummary.low);
     if (window.drawPerformanceChart) window.drawPerformanceChart(lastStudents);
@@ -170,12 +244,17 @@
   }
   function rawFromStudents(students) {
     return students.map(function (student) {
-      return {
+      var raw = {
         id: studentId(student),
         attendance: Number(student.attendance),
         marks: Number(student.marks),
         assignments: Number(student.assignments)
       };
+      var grades = subjectGrades(student);
+      SUBJECTS.forEach(function (subject) {
+        raw[subject] = grades[subject] ? Number(grades[subject].marks) : null;
+      });
+      return raw;
     });
   }
   async function renderDashboardUI(rawStudents) {
@@ -213,12 +292,18 @@
 
     return lines.slice(1).map(function (line) {
       var parts = line.split(",").map(function (part) { return part.trim(); });
-      return {
+      var student = {
         id: parts[idIndex],
         attendance: Number(String(parts[attendanceIndex]).replace("%", "")),
         marks: Number(String(parts[marksIndex]).replace("%", "")),
         assignments: Number(String(parts[assignmentsIndex]).replace("%", ""))
       };
+      SUBJECTS.forEach(function (subject) {
+        var index = headers.indexOf(subject);
+        var value = index === -1 ? "" : String(parts[index] || "").replace("%", "").trim();
+        student[subject] = value === "" ? null : Number(value);
+      });
+      return student;
     }).filter(function (student) { return student.id; });
   }
   async function renderCsvFileUI(file) {
@@ -271,6 +356,17 @@
         }).join("") + "</div>"
       : "<p>No reward badge yet. Badges: Attendance Star ≥90, Academic Star marks ≥85, Assignment Star ≥90, All-Rounder all three ≥85.</p>";
 
+    var grades = subjectGrades(student);
+    var weakest = weakestSubject(student);
+    var subjectHtml = Object.keys(grades).length
+      ? '<div class="subject-detail-grid">' + SUBJECTS.filter(function (s) { return grades[s]; }).map(function (subject) {
+          var isWeakest = weakest && weakest.subject === subject;
+          return '<div class="subject-detail' + (isWeakest ? ' weakest' : '') + '"><span>' + escapeHtml(subject) +
+            (isWeakest ? ' · weakest' : '') + '</span><strong>' + escapeHtml(grades[subject].marks) +
+            ' · ' + escapeHtml(grades[subject].grade) + '</strong></div>';
+        }).join("") + '</div>'
+      : '<p>No subject marks for this student. Add maths, science, hindi, english, marathi columns to see grades.</p>';
+
     content.innerHTML =
       "<div class=\"detail-summary\">" +
         "<div class=\"detail-stat\"><span>Support priority</span><strong>" + escapeHtml(student.category) + "</strong></div>" +
@@ -282,6 +378,7 @@
       "<section class=\"detail-section\"><h3>Score breakdown</h3>" + breakdownHtml + "</section>" +
       "<section class=\"detail-section\"><h3>Classification reason</h3><p>" + escapeHtml(reasonsText(student)) + "</p></section>" +
       "<section class=\"detail-section\"><h3>Suggested action</h3><p>" + escapeHtml(suggestedAction(student)) + "</p></section>" +
+      "<section class=\"detail-section\"><h3>Subject grades</h3>" + subjectHtml + "</section>" +
       "<section class=\"detail-section\"><h3>Reward badges</h3>" + badgesHtml + "</section>";
     openModal("student-detail-modal");
   }
@@ -294,10 +391,16 @@
       window.alert("No High Priority students to download. Load data first.");
       return;
     }
-    var rows = [["id", "attendance", "marks", "assignments", "score", "category", "reasons", "suggested_action"]];
+    var rows = [["id", "attendance", "marks", "assignments", "maths", "science", "hindi", "english", "marathi", "weakest_subject", "score", "category", "reasons", "suggested_action"]];
     highStudents.forEach(function (student) {
       rows.push([
         studentId(student), student.attendance, student.marks, student.assignments,
+        subjectGrades(student).maths ? subjectGrades(student).maths.marks : "",
+        subjectGrades(student).science ? subjectGrades(student).science.marks : "",
+        subjectGrades(student).hindi ? subjectGrades(student).hindi.marks : "",
+        subjectGrades(student).english ? subjectGrades(student).english.marks : "",
+        subjectGrades(student).marathi ? subjectGrades(student).marathi.marks : "",
+        weakestSubject(student) ? weakestSubject(student).subject : "",
         student.score, student.category, reasonsText(student), suggestedAction(student)
       ]);
     });
@@ -323,18 +426,29 @@
     var attendance = Number(byId("manual-attendance").value);
     var marks = Number(byId("manual-marks").value);
     var assignments = Number(byId("manual-assignments").value);
+    var subjectValues = {};
+    var subjectError = false;
+    SUBJECTS.forEach(function (subject) {
+      var input = byId("manual-" + subject);
+      var text = input ? input.value.trim() : "";
+      subjectValues[subject] = text === "" ? null : Number(text);
+      if (subjectValues[subject] != null && (!Number.isFinite(subjectValues[subject]) || subjectValues[subject] < 0 || subjectValues[subject] > 100)) subjectError = true;
+    });
     var base = currentRawStudents.length ? currentRawStudents.slice() : rawFromStudents(lastStudents);
 
     if (!id) return showAddError("Enter Student ID.");
     if ([attendance, marks, assignments].some(function (value) { return !Number.isFinite(value) || value < 0 || value > 100; })) {
       return showAddError("Attendance, marks and assignments must be numbers from 0 to 100.");
     }
+    if (subjectError) return showAddError("Subject marks must be blank or numbers from 0 to 100.");
     if (base.some(function (student) { return studentId(student).toLowerCase() === id.toLowerCase(); })) {
       return showAddError("This Student ID already exists. Use a different ID.");
     }
 
     showAddError("");
-    base.push({ id: id, attendance: attendance, marks: marks, assignments: assignments });
+    var newStudent = { id: id, attendance: attendance, marks: marks, assignments: assignments };
+    SUBJECTS.forEach(function (subject) { newStudent[subject] = subjectValues[subject]; });
+    base.push(newStudent);
     closeModal("add-record-modal");
     event.target.reset();
     await renderDashboardUI(base);

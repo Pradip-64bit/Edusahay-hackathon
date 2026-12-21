@@ -13,7 +13,7 @@ POST /api/analyze-csv
 """
 
 import io
-from typing import List
+from typing import List, Optional
 
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -47,11 +47,38 @@ app.add_middleware(
 )
 
 
+SUBJECT_FIELDS = ["maths", "science", "hindi", "english", "marathi"]
+
+
 class StudentIn(BaseModel):
     id: str
     attendance: float = Field(ge=0, le=100)
     marks: float = Field(ge=0, le=100)
     assignments: float = Field(ge=0, le=100)
+    maths: Optional[float] = Field(default=None, ge=0, le=100)
+    science: Optional[float] = Field(default=None, ge=0, le=100)
+    hindi: Optional[float] = Field(default=None, ge=0, le=100)
+    english: Optional[float] = Field(default=None, ge=0, le=100)
+    marathi: Optional[float] = Field(default=None, ge=0, le=100)
+
+
+def student_to_row(student):
+    row = {
+        "student_id": student.id,
+        "attendance": student.attendance,
+        "marks": student.marks,
+        "assignments": student.assignments,
+    }
+    for subject in SUBJECT_FIELDS:
+        row[subject] = getattr(student, subject)
+    return row
+
+
+def clean_number(value):
+    """JSON-safe number: NaN/None becomes None."""
+    if value is None or pd.isna(value):
+        return None
+    return float(value)
 
 
 def run_pipeline(df: pd.DataFrame):
@@ -88,8 +115,16 @@ def run_pipeline(df: pd.DataFrame):
                 "reasons": row["reasons"],
                 "suggested_action": row["suggested_action"],
                 "ml_category": row["ml_category"],
-                "ml_confidence": row["ml_confidence"],
+                "ml_confidence": clean_number(row["ml_confidence"]),
                 "model_agrees": bool(row["model_agrees"]),
+                "maths": clean_number(row.get("maths")),
+                "science": clean_number(row.get("science")),
+                "hindi": clean_number(row.get("hindi")),
+                "english": clean_number(row.get("english")),
+                "marathi": clean_number(row.get("marathi")),
+                "subject_grades": row.get("subject_grades") or {},
+                "weakest_subject": row.get("weakest_subject"),
+                "strongest_subject": row.get("strongest_subject"),
             }
         )
 
@@ -114,6 +149,15 @@ def run_pipeline(df: pd.DataFrame):
         "ml_agree_count": int(analysed["model_agrees"].sum())
         if not analysed.empty
         else 0,
+        "subject_averages": pipeline_summary.get("subject_averages", {}),
+        "subject_counts": pipeline_summary.get("subject_counts", {}),
+        "grade_distribution": pipeline_summary.get("grade_distribution", {}),
+        "overall_grade_distribution": pipeline_summary.get(
+            "overall_grade_distribution", {}
+        ),
+        "weakest_subject_class": pipeline_summary.get("weakest_subject_class"),
+        "strongest_subject_class": pipeline_summary.get("strongest_subject_class"),
+        "has_subject_data": pipeline_summary.get("has_subject_data", False),
     }
 
     return {"summary": summary, "students": students}
@@ -131,33 +175,14 @@ def health():
 
 @app.post("/api/score")
 def score_one(student: StudentIn):
-    df = pd.DataFrame(
-        [
-            {
-                "student_id": student.id,
-                "attendance": student.attendance,
-                "marks": student.marks,
-                "assignments": student.assignments,
-            }
-        ]
-    )
+    df = pd.DataFrame([student_to_row(student)])
     result = run_pipeline(df)
     return result["students"][0]
 
 
 @app.post("/api/analyze")
 def analyze(students: List[StudentIn]):
-    df = pd.DataFrame(
-        [
-            {
-                "student_id": student.id,
-                "attendance": student.attendance,
-                "marks": student.marks,
-                "assignments": student.assignments,
-            }
-            for student in students
-        ]
-    )
+    df = pd.DataFrame([student_to_row(student) for student in students])
     return run_pipeline(df)
 
 

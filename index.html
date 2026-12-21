@@ -119,6 +119,28 @@
         <canvas id="performanceChart"></canvas>
       </section>
 
+
+      <section class="card subject-card" id="subject-performance">
+        <div class="records-header">
+          <div>
+            <h2>Subject performance</h2>
+            <p>Grade bands: A+ 90–100 · A 80–89 · B 70–79 · C 60–69 · D 50–59 · F below 50.</p>
+          </div>
+        </div>
+        <p class="subject-insight" id="subject-insight">Load sample data or import a CSV with maths, science, hindi, english, marathi columns.</p>
+        <div class="subject-grid">
+          <div>
+            <h3>Class average by subject</h3>
+            <div id="subject-averages"><p class="empty">No subject data yet.</p></div>
+          </div>
+          <div>
+            <h3>Subject grade distribution</h3>
+            <p class="subject-note">Count of all subject grades in the class.</p>
+            <div id="grade-distribution" class="grade-distribution"></div>
+          </div>
+        </div>
+      </section>
+
       <section class="card records-card" id="student-records">
         <div class="records-header">
           <div>
@@ -195,6 +217,25 @@
           </label>
           <label>Assignments %
             <input id="manual-assignments" type="number" min="0" max="100" step="any" required />
+          </label>
+        </div>
+
+        <p class="subject-note">Subject marks are optional. Leave blank if not available.</p>
+        <div class="form-grid subject-form-grid">
+          <label>Maths (optional)
+            <input id="manual-maths" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>Science (optional)
+            <input id="manual-science" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>Hindi (optional)
+            <input id="manual-hindi" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>English (optional)
+            <input id="manual-english" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>Marathi (optional)
+            <input id="manual-marathi" type="number" min="0" max="100" step="any" />
           </label>
         </div>
         <p class="form-error" id="add-record-error" role="alert" hidden></p>
