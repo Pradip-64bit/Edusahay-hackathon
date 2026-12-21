@@ -32,7 +32,7 @@
   }
   function mlSignal(student) {
     if (student.ml_category) {
-      var confidence = student.ml_confidence != null ? " (" + student.ml_confidence + "%)" : "";
+      var confidence = student.ml_confidence != null ? " (" + Math.round(student.ml_confidence * 100) + "%)" : "";
       return String(student.ml_category) + confidence;
     }
     if (window.EduSahayML && typeof window.EduSahayML.predictStudent === "function") {

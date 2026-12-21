@@ -1,7 +1,8 @@
 """EduSahay FastAPI backend connected to Rishi's data pipeline.
 
-Copy this file's contents into backend/main.py on an integration-test
-branch after backend/pipeline.py is present. It keeps Pradeep's current
+Copy this file's contents into backend/main.py on the
+rishi-features-dec21 branch after backend/pipeline.py and
+backend/ml_model.py are present. It keeps Pradeep's current
 endpoint names so the existing frontend does not need to change:
 
 GET  /
@@ -19,6 +20,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from backend.ml_model import add_ml_predictions, model_accuracy
 from backend.pipeline import (
     analyse_students,
     assignment_points,
@@ -59,6 +61,9 @@ def run_pipeline(df: pd.DataFrame):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    # ML second opinion. Rule-based category stays primary.
+    analysed = add_ml_predictions(analysed)
+
     # Help-first order: highest support score first.
     analysed = analysed.sort_values("score", ascending=False)
 
@@ -82,6 +87,9 @@ def run_pipeline(df: pd.DataFrame):
                 },
                 "reasons": row["reasons"],
                 "suggested_action": row["suggested_action"],
+                "ml_category": row["ml_category"],
+                "ml_confidence": row["ml_confidence"],
+                "model_agrees": bool(row["model_agrees"]),
             }
         )
 
@@ -101,6 +109,11 @@ def run_pipeline(df: pd.DataFrame):
         "average_assignment_completion": pipeline_summary[
             "average_assignment_completion"
         ],
+        # Accuracy on held-out synthetic test data (not real students).
+        "model_accuracy": model_accuracy(),
+        "ml_agree_count": int(analysed["model_agrees"].sum())
+        if not analysed.empty
+        else 0,
     }
 
     return {"summary": summary, "students": students}
