@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduSahay — Academic Support Dashboard</title>
+  <script src="js/auth-guard.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="logo-row">
+        <span class="logo-mark" aria-hidden="true">E</span>
+        <strong>EduSahay</strong>
+      </div>
+
+      <p class="nav-label">WORKSPACE</p>
+      <nav class="side-nav" aria-label="Dashboard">
+        <button class="nav-item active" type="button" data-scroll-target="overview">▦ <span>Overview</span></button>
+        <button class="nav-item" type="button" data-scroll-target="student-records">◎ <span>Students</span></button>
+        <button class="nav-item" type="button" id="sidebar-import-btn">⇪ <span>Import CSV</span></button>
+        <button class="nav-item" type="button" data-open-add-record>+ <span>Add record</span></button>
+        <button class="nav-item" type="button" data-logout>↪ <span>Logout</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span aria-hidden="true">▣</span>
+        <span>Faculty workspace</span>
+      </div>
+    </aside>
+
+    <main class="main" id="overview">
+      <div class="breadcrumb-row">
+        <p>Academic support <span aria-hidden="true">›</span> <strong>Overview</strong></p>
+        <p class="term-label">▦ 2026–27 / Term 1</p>
+      </div>
+
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">FACULTY OVERVIEW</p>
+          <h1>Academic support dashboard</h1>
+          <p class="page-subtitle">Identify students who may benefit from additional support.</p>
+          <p class="api-status" id="api-status">FastAPI: checking connection…</p>
+        </div>
+        <div class="header-actions">
+          <label class="btn secondary file-label" for="csv-file">⇪ Import CSV</label>
+          <input class="visually-hidden" type="file" id="csv-file" accept=".csv" />
+          <button class="btn primary" type="button" data-open-add-record>+ Add record</button>
+          <button class="btn secondary" type="button" id="load-sample-btn">Load Sample Data</button>
+        </div>
+      </header>
+
+      <section class="kpi-grid" aria-label="Student summary">
+        <article class="kpi-card">
+          <p><span class="dot dot-purple"></span>Total students</p>
+          <strong id="count-total">0</strong>
+          <small>Records analyzed</small>
+        </article>
+        <article class="kpi-card">
+          <p><span class="dot dot-green"></span>Low Support Priority</p>
+          <strong id="count-low">0</strong>
+          <small>On track</small>
+        </article>
+        <article class="kpi-card">
+          <p><span class="dot dot-amber"></span>Moderate Support Priority</p>
+          <strong id="count-moderate">0</strong>
+          <small>Needs monitoring</small>
+        </article>
+        <article class="kpi-card">
+          <p><span class="dot dot-red"></span>High Support Priority</p>
+          <strong id="count-high">0</strong>
+          <small>Needs follow-up</small>
+        </article>
+      </section>
+
+      <section class="insight-grid">
+        <article class="card distribution-card">
+          <div class="distribution-copy">
+            <h2>Support priority distribution</h2>
+            <p>Share of all students, with counts shown on the right.</p>
+
+            <div class="distribution-row">
+              <span>Low Support Priority</span>
+              <div class="bar-track"><div class="bar-fill bar-low" id="bar-low"></div></div>
+              <strong id="distribution-low">0</strong>
+            </div>
+            <div class="distribution-row">
+              <span>Moderate Support Priority</span>
+              <div class="bar-track"><div class="bar-fill bar-moderate" id="bar-moderate"></div></div>
+              <strong id="distribution-moderate">0</strong>
+            </div>
+            <div class="distribution-row">
+              <span>High Support Priority</span>
+              <div class="bar-track"><div class="bar-fill bar-high" id="bar-high"></div></div>
+              <strong id="distribution-high">0</strong>
+            </div>
+
+            <p class="class-insight" id="class-insight">Load sample data or import a CSV to see class insights.</p>
+          </div>
+          <div class="priority-chart-wrap" aria-label="Support priority chart">
+            <canvas id="priorityChart"></canvas>
+          </div>
+        </article>
+
+        <article class="follow-card">
+          <p class="eyebrow">▣ FOLLOW-UP</p>
+          <h2><span id="follow-up-count">0</span> students to review</h2>
+          <p>Start with high-priority records. Each record shows which measures triggered its classification.</p>
+          <button class="text-button" type="button" id="review-high-btn">Review high priority →</button>
+        </article>
+      </section>
+
+      <section class="card performance-card">
+        <div>
+          <h2>Attendance vs marks</h2>
+          <p>First six analysed students. Use the table below for the full class.</p>
+        </div>
+        <canvas id="performanceChart"></canvas>
+      </section>
+
+
+      <section class="card subject-card" id="subject-performance">
+        <div class="records-header">
+          <div>
+            <h2>Subject performance</h2>
+            <p>Grade bands: A+ 90–100 · A 80–89 · B 70–79 · C 60–69 · D 50–59 · F below 50.</p>
+          </div>
+        </div>
+        <p class="subject-insight" id="subject-insight">Load sample data or import a CSV with maths, science, hindi, english, marathi columns.</p>
+        <div class="subject-grid">
+          <div>
+            <h3>Class average by subject</h3>
+            <div id="subject-averages"><p class="empty">No subject data yet.</p></div>
+          </div>
+          <div>
+            <h3>Subject grade distribution</h3>
+            <p class="subject-note">Count of all subject grades in the class.</p>
+            <div id="grade-distribution" class="grade-distribution"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card records-card" id="student-records">
+        <div class="records-header">
+          <div>
+            <h2>Student records</h2>
+            <p>Review performance and the reason behind each priority. Click a row for details.</p>
+          </div>
+          <div class="records-tools">
+            <label class="search-box">
+              <span aria-hidden="true">⌕</span>
+              <input id="student-search" type="search" placeholder="Search student ID" aria-label="Search student ID" />
+            </label>
+            <select id="priority-filter" aria-label="Filter by priority">
+              <option value="All">All priorities</option>
+              <option value="High">High priority</option>
+              <option value="Moderate">Moderate priority</option>
+              <option value="Low">Low priority</option>
+            </select>
+            <select id="student-sort" aria-label="Sort students">
+              <option value="score-desc">Score: high to low</option>
+              <option value="score-asc">Score: low to high</option>
+              <option value="attendance-asc">Attendance: low to high</option>
+              <option value="marks-asc">Marks: low to high</option>
+              <option value="assignments-asc">Assignments: low to high</option>
+              <option value="id-asc">Student ID: A to Z</option>
+            </select>
+            <button class="btn secondary" type="button" id="download-high-btn">Download High Priority</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="students-table">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Attendance</th>
+                <th>Exam marks</th>
+                <th>Assignments</th>
+                <th>Support priority</th>
+                <th>Classification reason</th>
+                <th><span class="visually-hidden">Open details</span></th>
+              </tr>
+            </thead>
+            <tbody id="students-tbody">
+              <tr><td colspan="7" class="empty">No data loaded yet — click “Load Sample Data” or import a CSV.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="records-count" id="records-count">Showing 0 students</p>
+      </section>
+
+      <footer class="footer">EduSahay · Decision support only · Synthetic or anonymized student data</footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="add-record-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="add-record-title">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">MANUAL ENTRY</p>
+          <h2 id="add-record-title">Add student record</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-add-record aria-label="Close add record form">×</button>
+      </div>
+      <form id="add-record-form" novalidate>
+        <label>Student ID
+          <input id="manual-student-id" type="text" placeholder="STU007" required />
+        </label>
+        <div class="form-grid">
+          <label>Attendance %
+            <input id="manual-attendance" type="number" min="0" max="100" step="any" required />
+          </label>
+          <label>Exam marks %
+            <input id="manual-marks" type="number" min="0" max="100" step="any" required />
+          </label>
+          <label>Assignments %
+            <input id="manual-assignments" type="number" min="0" max="100" step="any" required />
+          </label>
+        </div>
+
+        <p class="subject-note">Subject marks are optional. Leave blank if not available.</p>
+        <div class="form-grid subject-form-grid">
+          <label>Maths (optional)
+            <input id="manual-maths" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>Science (optional)
+            <input id="manual-science" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>Hindi (optional)
+            <input id="manual-hindi" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>English (optional)
+            <input id="manual-english" type="number" min="0" max="100" step="any" />
+          </label>
+          <label>Marathi (optional)
+            <input id="manual-marathi" type="number" min="0" max="100" step="any" />
+          </label>
+        </div>
+        <p class="form-error" id="add-record-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button class="btn secondary" type="button" data-close-add-record>Cancel</button>
+          <button class="btn primary" type="submit">Add and analyse</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="student-detail-modal" hidden>
+    <section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">STUDENT DETAIL</p>
+          <h2 id="detail-title">Student</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-detail aria-label="Close student details">×</button>
+      </div>
+      <div id="student-detail-content"></div>
+    </section>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/api-client.js"></script>
+  <script src="js/ui-bridge.js"></script>
+</body>
+</html>
