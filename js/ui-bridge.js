@@ -1,147 +1,459 @@
-// Member 2 (UI/UX) — Frontend Bridge
-// Connects EduSahayBackend + EduSahayML to the dashboard UI
+// EduSahay UI bridge: FastAPI first, browser scoring/ML fallback retained.
+(function () {
+  var lastStudents = [];
+  var lastSummary = { total: 0, low: 0, moderate: 0, high: 0 };
+  var currentRawStudents = [];
 
-function renderAnalysisUI(scored, summary) {
-  const ML = window.EduSahayML;
-
-
-  const setText = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-
-  setText("count-high", summary.high);
-  setText("count-moderate", summary.moderate);
-  setText("count-low", summary.low);
-  setText("count-total", summary.total);
-
-  if (window.drawPriorityChart) {
-    window.drawPriorityChart(summary.high, summary.moderate, summary.low);
+  function byId(id) { return document.getElementById(id); }
+  function setText(id, value) {
+    var element = byId(id);
+    if (element) element.textContent = value;
   }
-  if (window.drawPerformanceChart) {
-    window.drawPerformanceChart(scored);
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
   }
-
-  const tbody = document.getElementById("students-tbody");
-  if (!tbody) return;
-
-  if (scored.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" class="empty">No valid students loaded.</td></tr>`;
-    return;
+  function studentId(student) {
+    return String(student.id || student.student_id || "");
   }
-
-  tbody.innerHTML = scored.map(s => {
-    const pillClass =
-      s.category === "High" ? "pill-high" :
-      s.category === "Moderate" ? "pill-moderate" : "pill-low";
-
-    let mlText = "—";
-    if (ML && typeof ML.predictStudent === "function") {
+  function reasonsText(student) {
+    if (Array.isArray(student.reasons)) return student.reasons.join("; ");
+    return String(student.reasons || student.reason || "No reason available");
+  }
+  function suggestedAction(student) {
+    if (student.suggested_action) return String(student.suggested_action);
+    if (Array.isArray(student.mentorActions)) return student.mentorActions.join(" ");
+    if (student.mentorActions) return String(student.mentorActions);
+    return "Review the reasons with the student and agree on the next support step.";
+  }
+  function mlSignal(student) {
+    if (student.ml_category) {
+      var confidence = student.ml_confidence != null ? " (" + student.ml_confidence + "%)" : "";
+      return String(student.ml_category) + confidence;
+    }
+    if (window.EduSahayML && typeof window.EduSahayML.predictStudent === "function") {
       try {
-        const pred = ML.predictStudent(s);
-        mlText = `${pred.category} (${pred.probabilityPercent}%)`;
-      } catch (e) {
-        mlText = "—";
+        var prediction = window.EduSahayML.predictStudent(student);
+        return prediction.category + " (" + prediction.probabilityPercent + "%)";
+      } catch (error) {
+        return "Not available";
       }
     }
-
-    return `
-      <tr>
-        <td><strong>${s.id}</strong></td>
-        <td>${s.attendance}%</td>
-        <td>${s.marks}%</td>
-        <td>${s.assignments}%</td>
-        <td><strong>${s.score}</strong></td>
-        <td><span class="priority-pill ${pillClass}">${s.category}</span></td>
-        <td>${mlText}</td>
-        <td>${s.reasons.join("; ")}</td>
-      </tr>
-    `;
-  }).join("");
-}
-
-async function renderDashboardUI(rawStudents) {
-  const status = document.getElementById("api-status");
-  // Try FastAPI first. If backend is off, fall back to local JS so demo still works.
-  if (window.EduSahayApi) {
-    try {
-      const data = await window.EduSahayApi.analyzeStudents(rawStudents);
-      if (status) status.textContent = "FastAPI: connected — analysis from Python backend.";
-      renderAnalysisUI(data.students, data.summary);
+    return "Not available";
+  }
+  function rewardBadges(student) {
+    var badges = [];
+    if (Number(student.attendance) >= 90) badges.push("Attendance Star");
+    if (Number(student.marks) >= 85) badges.push("Academic Star");
+    if (Number(student.assignments) >= 90) badges.push("Assignment Star");
+    if (Number(student.attendance) >= 85 && Number(student.marks) >= 85 && Number(student.assignments) >= 85) {
+      badges.push("All-Rounder");
+    }
+    return badges;
+  }
+  function breakdownPoints(student, key) {
+    if (!student.breakdown || student.breakdown[key] == null) return null;
+    var value = student.breakdown[key];
+    if (typeof value === "object") return value.points == null ? null : Number(value.points);
+    return Number(value);
+  }
+  function normalizeSummary(summary, students) {
+    summary = summary || {};
+    var counts = { Low: 0, Moderate: 0, High: 0 };
+    students.forEach(function (student) {
+      if (counts[student.category] != null) counts[student.category] += 1;
+    });
+    return {
+      total: Number(summary.total != null ? summary.total : (summary.total_students != null ? summary.total_students : students.length)),
+      low: Number(summary.low != null ? summary.low : (summary.low_count != null ? summary.low_count : counts.Low)),
+      moderate: Number(summary.moderate != null ? summary.moderate : (summary.moderate_count != null ? summary.moderate_count : counts.Moderate)),
+      high: Number(summary.high != null ? summary.high : (summary.high_count != null ? summary.high_count : counts.High))
+    };
+  }
+  function average(students, key) {
+    if (!students.length) return 0;
+    return students.reduce(function (sum, student) { return sum + (Number(student[key]) || 0); }, 0) / students.length;
+  }
+  function updateDistribution(summary) {
+    var total = summary.total || 1;
+    [["low", summary.low], ["moderate", summary.moderate], ["high", summary.high]].forEach(function (item) {
+      var bar = byId("bar-" + item[0]);
+      if (bar) bar.style.width = Math.min(100, (item[1] / total) * 100) + "%";
+      setText("distribution-" + item[0], item[1]);
+    });
+    setText("follow-up-count", summary.high);
+  }
+  function updateInsight(students, summary) {
+    var element = byId("class-insight");
+    if (!element) return;
+    if (!students.length || !summary.total) {
+      element.textContent = "Load sample data or import a CSV to see class insights.";
       return;
-    } catch (e) {
-      if (status) status.textContent = "FastAPI: not running — using local JavaScript fallback.";
     }
+    var highPercent = (summary.high / summary.total) * 100;
+    var areas = [
+      { label: "attendance", value: average(students, "attendance") },
+      { label: "exam marks", value: average(students, "marks") },
+      { label: "assignments", value: average(students, "assignments") }
+    ].sort(function (a, b) { return a.value - b.value; });
+    element.textContent =
+      highPercent.toFixed(1) + "% of students need high support (" + summary.high + " of " + summary.total + "). " +
+      "Weakest class average is " + areas[0].label + " at " + areas[0].value.toFixed(1) + "%.";
   }
-  const analysis = window.EduSahayBackend.analyzeStudents(rawStudents);
-  renderAnalysisUI(analysis.results, {
-    total: analysis.summary.totalStudents,
-    low: analysis.summary.counts.Low,
-    moderate: analysis.summary.counts.Moderate,
-    high: analysis.summary.counts.High,
-  });
-}
+  function visibleStudents() {
+    var search = byId("student-search");
+    var filter = byId("priority-filter");
+    var sort = byId("student-sort");
+    var query = search ? search.value.trim().toLowerCase() : "";
+    var category = filter ? filter.value : "All";
+    var sortValue = sort ? sort.value : "score-desc";
 
-async function renderCsvFileUI(file) {
-  const status = document.getElementById("api-status");
-  if (window.EduSahayApi) {
-    try {
-      const data = await window.EduSahayApi.analyzeCsv(file);
-      if (status) status.textContent = "FastAPI: connected — CSV analysed by Python backend.";
-      renderAnalysisUI(data.students, data.summary);
-      return true;
-    } catch (e) {
-      if (status) status.textContent = "FastAPI: not running — CSV analysed locally.";
-    }
-  }
-  return false;
-}
+    var result = lastStudents.filter(function (student) {
+      var matchesSearch = !query || studentId(student).toLowerCase().indexOf(query) !== -1;
+      var matchesCategory = category === "All" || student.category === category;
+      return matchesSearch && matchesCategory;
+    });
 
-document.addEventListener("DOMContentLoaded", async () => {
-  const status = document.getElementById("api-status");
-  if (window.EduSahayApi && status) {
-    try {
-      await window.EduSahayApi.health();
-      status.textContent = "FastAPI: connected on port 8000.";
-    } catch (e) {
-      status.textContent = "FastAPI: not running — local JavaScript fallback ready.";
-    }
+    result.sort(function (a, b) {
+      if (sortValue === "score-asc") return Number(a.score || 0) - Number(b.score || 0);
+      if (sortValue === "attendance-asc") return Number(a.attendance || 0) - Number(b.attendance || 0);
+      if (sortValue === "marks-asc") return Number(a.marks || 0) - Number(b.marks || 0);
+      if (sortValue === "assignments-asc") return Number(a.assignments || 0) - Number(b.assignments || 0);
+      if (sortValue === "id-asc") return studentId(a).localeCompare(studentId(b));
+      return Number(b.score || 0) - Number(a.score || 0);
+    });
+    return result;
   }
-  const btnSample = document.getElementById("load-sample-btn");
-  if (btnSample) {
-    btnSample.addEventListener("click", () => {
-      if (typeof SAMPLE_STUDENTS !== "undefined") {
-        renderDashboardUI(SAMPLE_STUDENTS);
+  function renderTable() {
+    var tbody = byId("students-tbody");
+    if (!tbody) return;
+    var students = visibleStudents();
+
+    if (!lastStudents.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">No data loaded yet — click “Load Sample Data” or import a CSV.</td></tr>';
+    } else if (!students.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">No students match this search/filter.</td></tr>';
+    } else {
+      tbody.innerHTML = students.map(function (student) {
+        var pillClass = student.category === "High" ? "pill-high" : student.category === "Moderate" ? "pill-moderate" : "pill-low";
+        return "<tr data-student-id=\"" + escapeHtml(studentId(student)) + "\" tabindex=\"0\">" +
+          "<td><strong>" + escapeHtml(studentId(student)) + "</strong></td>" +
+          "<td>" + escapeHtml(student.attendance) + "%</td>" +
+          "<td>" + escapeHtml(student.marks) + "%</td>" +
+          "<td>" + escapeHtml(student.assignments) + "%</td>" +
+          "<td><span class=\"priority-pill " + pillClass + "\">" + escapeHtml(student.category) + " priority</span></td>" +
+          "<td class=\"reason-cell\">" + escapeHtml(reasonsText(student)) + "</td>" +
+          "<td class=\"chevron\" aria-hidden=\"true\">›</td>" +
+        "</tr>";
+      }).join("");
+    }
+    setText("records-count", "Showing " + students.length + " of " + lastStudents.length + " students");
+  }
+  function renderAnalysisUI(scored, summary) {
+    lastStudents = Array.isArray(scored) ? scored.slice() : [];
+    lastSummary = normalizeSummary(summary, lastStudents);
+
+    setText("count-total", lastSummary.total);
+    setText("count-low", lastSummary.low);
+    setText("count-moderate", lastSummary.moderate);
+    setText("count-high", lastSummary.high);
+    updateDistribution(lastSummary);
+    updateInsight(lastStudents, lastSummary);
+
+    if (window.drawPriorityChart) window.drawPriorityChart(lastSummary.high, lastSummary.moderate, lastSummary.low);
+    if (window.drawPerformanceChart) window.drawPerformanceChart(lastStudents);
+    renderTable();
+  }
+  function rawFromStudents(students) {
+    return students.map(function (student) {
+      return {
+        id: studentId(student),
+        attendance: Number(student.attendance),
+        marks: Number(student.marks),
+        assignments: Number(student.assignments)
+      };
+    });
+  }
+  async function renderDashboardUI(rawStudents) {
+    currentRawStudents = rawFromStudents(rawStudents || []);
+    var status = byId("api-status");
+
+    if (window.EduSahayApi) {
+      try {
+        var data = await window.EduSahayApi.analyzeStudents(currentRawStudents);
+        if (status) status.textContent = "FastAPI: connected — analysis from Python backend.";
+        renderAnalysisUI(data.students, data.summary);
+        return;
+      } catch (error) {
+        if (status) status.textContent = "FastAPI: not running — using local JavaScript fallback.";
+      }
+    }
+
+    var analysis = window.EduSahayBackend.analyzeStudents(currentRawStudents);
+    renderAnalysisUI(analysis.results, {
+      total: analysis.summary.totalStudents,
+      low: analysis.summary.counts.Low,
+      moderate: analysis.summary.counts.Moderate,
+      high: analysis.summary.counts.High
+    });
+  }
+  function parseCsvText(text) {
+    var lines = String(text || "").trim().split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) return [];
+    var headers = lines[0].split(",").map(function (header) { return header.trim().toLowerCase(); });
+    var idIndex = headers.indexOf("student_id") !== -1 ? headers.indexOf("student_id") : headers.indexOf("id");
+    var attendanceIndex = headers.indexOf("attendance");
+    var marksIndex = headers.indexOf("marks");
+    var assignmentsIndex = headers.indexOf("assignments");
+    if ([idIndex, attendanceIndex, marksIndex, assignmentsIndex].indexOf(-1) !== -1) return [];
+
+    return lines.slice(1).map(function (line) {
+      var parts = line.split(",").map(function (part) { return part.trim(); });
+      return {
+        id: parts[idIndex],
+        attendance: Number(String(parts[attendanceIndex]).replace("%", "")),
+        marks: Number(String(parts[marksIndex]).replace("%", "")),
+        assignments: Number(String(parts[assignmentsIndex]).replace("%", ""))
+      };
+    }).filter(function (student) { return student.id; });
+  }
+  async function renderCsvFileUI(file) {
+    var status = byId("api-status");
+    try {
+      currentRawStudents = parseCsvText(await file.text());
+    } catch (error) {
+      currentRawStudents = [];
+    }
+
+    if (window.EduSahayApi) {
+      try {
+        var data = await window.EduSahayApi.analyzeCsv(file);
+        if (status) status.textContent = "FastAPI: connected — CSV analysed by Python backend.";
+        renderAnalysisUI(data.students, data.summary);
+        if (!currentRawStudents.length) currentRawStudents = rawFromStudents(data.students || []);
+        return true;
+      } catch (error) {
+        if (status) status.textContent = "FastAPI: not running — CSV analysed locally.";
+      }
+    }
+    return false;
+  }
+  function openModal(id) {
+    var modal = byId(id);
+    if (modal) modal.hidden = false;
+  }
+  function closeModal(id) {
+    var modal = byId(id);
+    if (modal) modal.hidden = true;
+  }
+  function openStudentDetail(student) {
+    var title = byId("detail-title");
+    var content = byId("student-detail-content");
+    if (!title || !content) return;
+    title.textContent = studentId(student);
+
+    var attendancePoints = breakdownPoints(student, "attendance");
+    var marksPoints = breakdownPoints(student, "marks");
+    var assignmentPoints = breakdownPoints(student, "assignments");
+    var breakdownHtml = attendancePoints != null && marksPoints != null && assignmentPoints != null
+      ? "<p class=\"breakdown-line\">Attendance " + escapeHtml(attendancePoints) + " + Marks " + escapeHtml(marksPoints) +
+        " + Assignments " + escapeHtml(assignmentPoints) + " = " + escapeHtml(student.score) + "</p>" +
+        "<p>Higher score means more support needed. Attendance max 35, marks max 35, assignments max 30.</p>"
+      : "<p>Score breakdown was not returned for this record.</p>";
+    var badges = rewardBadges(student);
+    var badgesHtml = badges.length
+      ? "<div class=\"badge-list\">" + badges.map(function (badge) {
+          return "<span class=\"reward-badge\">★ " + escapeHtml(badge) + "</span>";
+        }).join("") + "</div>"
+      : "<p>No reward badge yet. Badges: Attendance Star ≥90, Academic Star marks ≥85, Assignment Star ≥90, All-Rounder all three ≥85.</p>";
+
+    content.innerHTML =
+      "<div class=\"detail-summary\">" +
+        "<div class=\"detail-stat\"><span>Support priority</span><strong>" + escapeHtml(student.category) + "</strong></div>" +
+        "<div class=\"detail-stat\"><span>Support score</span><strong>" + escapeHtml(student.score) + "</strong></div>" +
+        "<div class=\"detail-stat\"><span>ML signal</span><strong>" + escapeHtml(mlSignal(student)) + "</strong></div>" +
+        "<div class=\"detail-stat\"><span>Attendance / Marks / Assignments</span><strong>" +
+          escapeHtml(student.attendance) + "% / " + escapeHtml(student.marks) + "% / " + escapeHtml(student.assignments) + "%</strong></div>" +
+      "</div>" +
+      "<section class=\"detail-section\"><h3>Score breakdown</h3>" + breakdownHtml + "</section>" +
+      "<section class=\"detail-section\"><h3>Classification reason</h3><p>" + escapeHtml(reasonsText(student)) + "</p></section>" +
+      "<section class=\"detail-section\"><h3>Suggested action</h3><p>" + escapeHtml(suggestedAction(student)) + "</p></section>" +
+      "<section class=\"detail-section\"><h3>Reward badges</h3>" + badgesHtml + "</section>";
+    openModal("student-detail-modal");
+  }
+  function csvCell(value) {
+    return "\"" + String(value == null ? "" : value).replace(/"/g, "\"\"") + "\"";
+  }
+  function downloadHighPriority() {
+    var highStudents = lastStudents.filter(function (student) { return student.category === "High"; });
+    if (!highStudents.length) {
+      window.alert("No High Priority students to download. Load data first.");
+      return;
+    }
+    var rows = [["id", "attendance", "marks", "assignments", "score", "category", "reasons", "suggested_action"]];
+    highStudents.forEach(function (student) {
+      rows.push([
+        studentId(student), student.attendance, student.marks, student.assignments,
+        student.score, student.category, reasonsText(student), suggestedAction(student)
+      ]);
+    });
+    var csv = rows.map(function (row) { return row.map(csvCell).join(","); }).join("\n");
+    var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = "edusahay-high-priority.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+  function showAddError(message) {
+    var error = byId("add-record-error");
+    if (!error) return;
+    error.textContent = message;
+    error.hidden = !message;
+  }
+  async function handleAddRecord(event) {
+    event.preventDefault();
+    var id = byId("manual-student-id").value.trim();
+    var attendance = Number(byId("manual-attendance").value);
+    var marks = Number(byId("manual-marks").value);
+    var assignments = Number(byId("manual-assignments").value);
+    var base = currentRawStudents.length ? currentRawStudents.slice() : rawFromStudents(lastStudents);
+
+    if (!id) return showAddError("Enter Student ID.");
+    if ([attendance, marks, assignments].some(function (value) { return !Number.isFinite(value) || value < 0 || value > 100; })) {
+      return showAddError("Attendance, marks and assignments must be numbers from 0 to 100.");
+    }
+    if (base.some(function (student) { return studentId(student).toLowerCase() === id.toLowerCase(); })) {
+      return showAddError("This Student ID already exists. Use a different ID.");
+    }
+
+    showAddError("");
+    base.push({ id: id, attendance: attendance, marks: marks, assignments: assignments });
+    closeModal("add-record-modal");
+    event.target.reset();
+    await renderDashboardUI(base);
+    var records = byId("student-records");
+    if (records) records.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.addEventListener("DOMContentLoaded", async function () {
+    var status = byId("api-status");
+    if (window.EduSahayApi && status) {
+      try {
+        await window.EduSahayApi.health();
+        status.textContent = "FastAPI: connected on port 8000.";
+      } catch (error) {
+        status.textContent = "FastAPI: not running — local JavaScript fallback ready.";
+      }
+    }
+
+    if (window.drawPriorityChart) window.drawPriorityChart(0, 0, 0);
+    if (window.drawPerformanceChart) window.drawPerformanceChart([]);
+
+    var sampleButton = byId("load-sample-btn");
+    if (sampleButton) {
+      sampleButton.addEventListener("click", function () {
+        if (typeof SAMPLE_STUDENTS !== "undefined") renderDashboardUI(SAMPLE_STUDENTS);
+      });
+    }
+
+    var fileInput = byId("csv-file");
+    if (fileInput) {
+      fileInput.addEventListener("change", async function (event) {
+        var file = event.target.files[0];
+        if (!file) return;
+        if (await renderCsvFileUI(file)) return;
+        var students = parseCsvText(await file.text());
+        if (students.length) renderDashboardUI(students);
+        else if (status) status.textContent = "CSV error: use columns student_id,attendance,marks,assignments.";
+      });
+    }
+
+    var sidebarImport = byId("sidebar-import-btn");
+    if (sidebarImport && fileInput) sidebarImport.addEventListener("click", function () { fileInput.click(); });
+
+    document.querySelectorAll("[data-open-add-record]").forEach(function (button) {
+      button.addEventListener("click", function () { showAddError(""); openModal("add-record-modal"); });
+    });
+    document.querySelectorAll("[data-close-add-record]").forEach(function (button) {
+      button.addEventListener("click", function () { closeModal("add-record-modal"); });
+    });
+    document.querySelectorAll("[data-close-detail]").forEach(function (button) {
+      button.addEventListener("click", function () { closeModal("student-detail-modal"); });
+    });
+    document.querySelectorAll("[data-logout]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (window.EduSahayLogout) window.EduSahayLogout();
+      });
+    });
+    document.querySelectorAll("[data-scroll-target]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var target = byId(button.getAttribute("data-scroll-target"));
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    ["student-search", "priority-filter", "student-sort"].forEach(function (id) {
+      var control = byId(id);
+      if (control) control.addEventListener("input", renderTable);
+      if (control) control.addEventListener("change", renderTable);
+    });
+
+    var reviewHigh = byId("review-high-btn");
+    if (reviewHigh) {
+      reviewHigh.addEventListener("click", function () {
+        var filter = byId("priority-filter");
+        if (filter) filter.value = "High";
+        renderTable();
+        var records = byId("student-records");
+        if (records) records.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+
+    var download = byId("download-high-btn");
+    if (download) download.addEventListener("click", downloadHighPriority);
+
+    var addForm = byId("add-record-form");
+    if (addForm) addForm.addEventListener("submit", handleAddRecord);
+
+    var tbody = byId("students-tbody");
+    if (tbody) {
+      tbody.addEventListener("click", function (event) {
+        var row = event.target.closest("tr[data-student-id]");
+        if (!row) return;
+        var student = lastStudents.find(function (item) { return studentId(item) === row.getAttribute("data-student-id"); });
+        if (student) openStudentDetail(student);
+      });
+      tbody.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        var row = event.target.closest("tr[data-student-id]");
+        if (!row) return;
+        event.preventDefault();
+        row.click();
+      });
+    }
+
+    ["add-record-modal", "student-detail-modal"].forEach(function (id) {
+      var modal = byId(id);
+      if (modal) modal.addEventListener("click", function (event) {
+        if (event.target === modal) closeModal(id);
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeModal("add-record-modal");
+        closeModal("student-detail-modal");
       }
     });
-  }
+  });
 
-  const fileInput = document.getElementById("csv-file");
-  if (fileInput) {
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (await renderCsvFileUI(file)) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const lines = event.target.result.trim().split(/\r?\n/);
-        const students = [];
-        for (let i = 1; i < lines.length; i++) {
-          const parts = lines[i].split(",");
-          if (parts.length < 4) continue;
-          const [id, attendance, marks, assignments] = parts.map(p => p.trim());
-          if (!id) continue;
-          students.push({
-            id,
-            attendance: Number(attendance),
-            marks: Number(marks),
-            assignments: Number(assignments)
-          });
-        }
-        renderDashboardUI(students);
-      };
-      reader.readAsText(file);
-    });
-  }
-});
+  window.renderAnalysisUI = renderAnalysisUI;
+  window.renderDashboardUI = renderDashboardUI;
+  window.renderCsvFileUI = renderCsvFileUI;
+})();

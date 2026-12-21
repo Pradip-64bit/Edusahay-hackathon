@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduSahay — Faculty Login</title>
+  <link rel="stylesheet" href="css/login.css" />
+</head>
+<body>
+  <main class="login-shell">
+    <section class="login-brand" aria-label="EduSahay introduction">
+      <div class="brand-mark" aria-hidden="true">E</div>
+      <p class="eyebrow">FACULTY WORKSPACE</p>
+      <h1>EduSahay</h1>
+      <p>Identify students who may benefit from additional academic support.</p>
+      <ul>
+        <li>Attendance, marks and assignments in one view</li>
+        <li>Clear reasons for every support priority</li>
+        <li>Decision support only — faculty makes the final decision</li>
+      </ul>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-title">
+      <p class="eyebrow purple">WELCOME BACK</p>
+      <h2 id="login-title">Faculty login</h2>
+      <p class="subtitle">Sign in to open the academic support dashboard.</p>
+
+      <form id="login-form" novalidate>
+        <label for="login-email">Email</label>
+        <input id="login-email" name="email" type="email" autocomplete="username" placeholder="faculty@edusahay.edu" required />
+
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required />
+
+        <p id="login-error" class="login-error" role="alert" hidden></p>
+        <button class="login-button" type="submit">Login to dashboard</button>
+      </form>
+
+      <div class="demo-box">
+        <strong>Demo login</strong>
+        <span>Email: faculty@edusahay.edu</span>
+        <span>Password: faculty123</span>
+        <small>Demo only. This is not real account security.</small>
+      </div>
+    </section>
+  </main>
+  <script src="js/login.js"></script>
+</body>
+</html>
