@@ -1,36 +1,41 @@
-// EduSahay FastAPI client. Frontend: Live Server 5500. Backend: FastAPI 8000.
 (function () {
-  const API_BASE = "http://127.0.0.1:8000";
+  // Local laptop: frontend on port 5500, FastAPI on port 8000.
+  // Vercel: frontend and API same domain, so base is empty "".
+  var host = window.location.hostname;
+  var isLocal = host === "localhost" || host === "127.0.0.1";
+  var API_BASE = isLocal ? "http://127.0.0.1:8000" : "";
 
-  async function request(path, options) {
-    const response = await fetch(`${API_BASE}${path}`, options);
-    if (!response.ok) throw new Error(`FastAPI request failed: ${response.status}`);
-    return response.json();
+  async function parseResponse(response) {
+    var data = null;
+    try { data = await response.json(); } catch (error) { data = null; }
+    if (!response.ok) {
+      var message = (data && data.detail) ? data.detail : ("API error " + response.status);
+      throw new Error(message);
+    }
+    return data;
   }
 
   window.EduSahayApi = {
-    baseUrl: API_BASE,
-    health() {
-      return request("/health");
+    health: async function () {
+      var response = await fetch(API_BASE + "/health");
+      return parseResponse(response);
     },
-    scoreStudent(student) {
-      return request("/api/score", {
+    analyzeStudents: async function (students) {
+      var response = await fetch(API_BASE + "/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(student),
+        body: JSON.stringify(students || [])
       });
+      return parseResponse(response);
     },
-    analyzeStudents(students) {
-      return request("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(students),
-      });
-    },
-    analyzeCsv(file) {
-      const formData = new FormData();
+    analyzeCsv: async function (file) {
+      var formData = new FormData();
       formData.append("file", file);
-      return request("/api/analyze-csv", { method: "POST", body: formData });
-    },
+      var response = await fetch(API_BASE + "/api/analyze-csv", {
+        method: "POST",
+        body: formData
+      });
+      return parseResponse(response);
+    }
   };
 })();
