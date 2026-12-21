@@ -35,14 +35,6 @@
       var confidence = student.ml_confidence != null ? " (" + Math.round(student.ml_confidence * 100) + "%)" : "";
       return String(student.ml_category) + confidence;
     }
-    if (window.EduSahayML && typeof window.EduSahayML.predictStudent === "function") {
-      try {
-        var prediction = window.EduSahayML.predictStudent(student);
-        return prediction.category + " (" + prediction.probabilityPercent + "%)";
-      } catch (error) {
-        return "Not available";
-      }
-    }
     return "Not available";
   }
   function rewardBadges(student) {
